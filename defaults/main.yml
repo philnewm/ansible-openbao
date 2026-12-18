@@ -24,6 +24,7 @@ openbao_user_id_map:
   openbao:
     uid: 100
     gid: 1000
+openbao_listening_address: 0.0.0.0
 openbao_ports:
   api_port:
     host_port: "8200"

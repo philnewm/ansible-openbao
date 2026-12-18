@@ -18,7 +18,7 @@ AutoUpdate=registry
 
 # Ports
 {% for name, config in openbao_ports.items() %}
-PublishPort={{ config.host_port }}:{{ config.container_port }}
+PublishPort={{ openbao_listening_address }}:{{ config.host_port }}:{{ config.container_port }}
 {% endfor %}
 
 {% if openbao_auto_unseal_enabled %}
