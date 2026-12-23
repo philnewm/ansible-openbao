@@ -1,0 +1,56 @@
+---
+
+- name: Read rootless uid mapping
+  become: true
+  become_user: "{{ openbao_user }}"
+  vars:
+    ansible_become_user: "{{ openbao_user }}"
+  ansible.builtin.command:
+    argv:
+      - podman
+      - unshare
+      - cat
+      - /proc/self/uid_map
+  register: openbao_uid_map
+  check_mode: false
+  changed_when: false
+
+- name: Read rootless gid mapping
+  become: true
+  become_user: "{{ openbao_user }}"
+  vars:
+    ansible_become_user: "{{ openbao_user }}"
+  ansible.builtin.command:
+    argv:
+      - podman
+      - unshare
+      - cat
+      - /proc/self/gid_map
+  register: openbao_gid_map
+  check_mode: false
+  changed_when: false
+
+- name: Validate rootless ID mapping
+  ansible.builtin.assert:
+    that:
+      - openbao_uid_map.stdout_lines | length == 2
+      - openbao_gid_map.stdout_lines | length == 2
+      - openbao_uid_map.stdout_lines[0].split()[0] == '0'
+      - openbao_gid_map.stdout_lines[0].split()[0] == '0'
+      - openbao_uid_map.stdout_lines[0].split()[2] == '1'
+      - openbao_gid_map.stdout_lines[0].split()[2] == '1'
+      - openbao_uid_map.stdout_lines[1].split()[0] == '1'
+      - openbao_gid_map.stdout_lines[1].split()[0] == '1'
+    fail_msg: Unexpected rootless Podman user namespace mapping.
+    quiet: true
+
+- name: Set rootless ID offsets
+  ansible.builtin.set_fact:
+    openbao_uid: "{{ openbao_uid_map.stdout_lines[0].split()[1] | int }}"
+    openbao_gid: "{{ openbao_gid_map.stdout_lines[0].split()[1] | int }}"
+    openbao_subuid: "{{ openbao_uid_map.stdout_lines[1].split()[1] | int }}"
+    openbao_subgid: "{{ openbao_gid_map.stdout_lines[1].split()[1] | int }}"
+    openbao_subuid_count: "{{ openbao_uid_map.stdout_lines[1].split()[2] | int }}"
+    openbao_subgid_count: "{{ openbao_gid_map.stdout_lines[1].split()[2] | int }}"
+
+...

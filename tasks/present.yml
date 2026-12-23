@@ -14,6 +14,14 @@
     podman_rootless_user_home: "/var/lib/{{ openbao_user }}"
     system_user: true
 
+- name: Set rootless ids
+  ansible.builtin.include_tasks:
+    file: rootless_ids.yml
+
+- name: Include volumes
+  ansible.builtin.include_tasks:
+    file: volumes.yml
+
 - name: Include service setup
   ansible.builtin.include_tasks:
     file: service_setup.yml

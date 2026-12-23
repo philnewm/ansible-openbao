@@ -1,81 +1,12 @@
 ---
 
-- name: Read /etc/subuid
-  ansible.builtin.shell:
-    cmd: |
-      set -o pipefail
-      cat /etc/subuid | grep {{ openbao_user }}
-    executable: /bin/bash
-  register: subuids
-  changed_when: false
-
-- name: Read /etc/subgid
-  ansible.builtin.shell:
-    cmd: |
-      set -o pipefail
-      cat /etc/subgid | grep {{ openbao_user }}
-    executable: /bin/bash
-  register: subgids
-  changed_when: false
-
-- name: Set owner and group
-  ansible.builtin.set_fact:
-    openbao_config_owner: "{{ openbao_user_id_map.openbao.uid + (subuids.stdout.split(':')[1] | int) - 1 }}"
-    openbao_config_group: "{{ openbao_user_id_map.openbao.gid + (subgids.stdout.split(':')[1] | int) - 1 }}"
-
-- name: Ensure parent directory permissions
-  become: true
-  loop: "{{ openbao_volumes | dict2items }}"
-  loop_control:
-    loop_var: volume
-    label: "{{ volume.key }}"
-  ansible.builtin.file:
-    path: "{{ volume.value.host_path | dirname }}"
-    state: directory
-    owner: "{{ openbao_user }}"
-    group: "{{ openbao_user }}"
-    mode: "{{ openbao_volume_parent_dir_perm }}"
-
-- name: Ensure directories for volumes exist
-  become: true
-  loop: "{{ openbao_volumes | dict2items }}"
-  loop_control:
-    loop_var: volume
-    label: "{{ volume.key }}"
-  when: not (volume.value.file | default(false))
-  ansible.builtin.file:
-    path: "{{ volume.value.host_path }}"
-    state: directory
-    owner: "{{ volume.value.owner }}"
-    group: "{{ volume.value.group }}"
-    mode: "{{ volume.value.permissions }}"
-
-- name: Ensure .config/systemd/user directory exists
-  become: true
-  ansible.builtin.file:
-    path: "{{ openbao_user_home }}/.config/containers/systemd"
-    state: directory
-    owner: "{{ openbao_user }}"
-    group: "{{ openbao_user }}"
-    mode: "0700"
-
-- name: "Look up entry in passwd for user {{ openbao_user }}"
-  become: true
-  ansible.builtin.getent:
-    database: passwd
-    key: "{{ openbao_user }}"
-
-- name: Set openbao user uid
-  ansible.builtin.set_fact:
-    openbao_uid: "{{ ansible_facts.getent_passwd[openbao_user][1] }}"
-
 - name: Copy openbao config file
   become: true
   ansible.builtin.copy:
     src: "{{ openbao_config_file_src }}"
-    dest: "{{ openbao_service_dir }}/config/openbao.hcl"
-    owner: "{{ openbao_config_owner }}"
-    group: "{{ openbao_config_group }}"
+    dest: "{{ openbao_volumes.config.host_path }}/openbao.hcl"
+    owner: "{{ openbao_volume_uid }}"
+    group: "{{ openbao_volume_gid }}"
     mode: "0644"
   register: openbao_config_file_result
 
@@ -85,8 +16,8 @@
   ansible.builtin.copy:
     content: "{{ open_bao_root_token_gpg_key }}"
     dest: "{{ openbao_volumes.config.host_path }}/root-token.pgp"
-    owner: "{{ openbao_config_owner }}"
-    group: "{{ openbao_config_group }}"
+    owner: "{{ openbao_volume_uid }}"
+    group: "{{ openbao_volume_gid }}"
     mode: "0600"
 
 - name: Write recovery key encryption public keys
@@ -99,8 +30,8 @@
   ansible.builtin.copy:
     content: "{{ recovery_gpg_key.content }}"
     dest: "{{ openbao_volumes.config.host_path }}/{{ recovery_gpg_key.file_name }}"
-    owner: "{{ openbao_config_owner }}"
-    group: "{{ openbao_config_group }}"
+    owner: "{{ openbao_volume_uid }}"
+    group: "{{ openbao_volume_gid }}"
     mode: "0600"
 
 - name: Build recovery PGP key path list
@@ -159,6 +90,11 @@
         state: present
       register: podman_secret  # result gets registered even on skip
       no_log: true
+
+    - name: Pull openbao container images
+      containers.podman.podman_image:
+        name: "{{ openbao_image }}"
+        state: present
 
     # creates /var/run/user/<uid>/systemd/generator/openbao.service
     - name: Start or restart openbao

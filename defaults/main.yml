@@ -5,7 +5,7 @@ openbao_vars_file: null
 openbao_user: "srv_openbao"
 openbao_user_home: "/var/lib/{{ openbao_user }}"
 openbao_service_dir: "{{ openbao_user_home }}/openbao_service"
-openbao_image: "quay.io/openbao/openbao:latest"
+openbao_image: "quay.io/openbao/openbao:2.7.4"
 openbao_container_name: "openbao"
 openbao_configure_firewalld: true
 openbao_config_file_src: openbao.hcl
@@ -24,6 +24,7 @@ openbao_user_id_map:
   openbao:
     uid: 100
     gid: 1000
+openbao_listening_address: 0.0.0.0
 openbao_ports:
   api_port:
     host_port: "8200"
@@ -35,21 +36,13 @@ openbao_volumes:
   config:
     host_path: "{{ openbao_service_dir }}/config"
     container_path: "/openbao/config"
-    owner: "{{ openbao_config_owner }}"
-    group: "{{ openbao_config_group }}"
     permissions: "0755"
-    options:
-      - rw
-      - U
+    options: [rw]
   data:
     host_path: "{{ openbao_service_dir }}/data"
     container_path: "/openbao/data"
-    owner: "{{ openbao_config_owner }}"
-    group: "{{ openbao_config_group }}"
     permissions: "0700"
-    options:
-      - rw
-      - U
+    options: [rw]
 open_bao_root_token_gpg_key: null
 open_bao_recovery_pgp_keys: []
 openbao_policies:
