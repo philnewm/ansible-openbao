@@ -1,0 +1,56 @@
+---
+
+- name: Validate configured container IDs
+  vars:
+    openbao_container_uid: "{{ openbao_user_id_map.openbao.uid }}"
+    openbao_container_gid: "{{ openbao_user_id_map.openbao.gid }}"
+  ansible.builtin.assert:
+    that:
+      - openbao_container_uid | int(-1) > 0
+      - openbao_container_gid | int(-1) > 0
+      - openbao_container_uid | int <= openbao_subuid_count | int
+      - openbao_container_gid | int <= openbao_subgid_count | int
+    fail_msg: OpenBao container UID or GID is outside the supported rootless mapping.
+    quiet: true
+
+- name: Set mapped volume ownership
+  vars:
+    openbao_container_uid: "{{ openbao_user_id_map.openbao.uid }}"
+    openbao_container_gid: "{{ openbao_user_id_map.openbao.gid }}"
+  ansible.builtin.set_fact:
+    openbao_volume_uid: "{{ (openbao_subuid | int) + (openbao_container_uid | int) - 1 }}"
+    openbao_volume_gid: "{{ (openbao_subgid | int) + (openbao_container_gid | int) - 1 }}"
+
+- name: Ensure service directory permissions
+  become: true
+  ansible.builtin.file:
+    path: "{{ openbao_service_dir }}"
+    state: directory
+    owner: "{{ openbao_uid }}"
+    group: "{{ openbao_gid }}"
+    mode: "{{ openbao_volume_parent_dir_perm }}"
+
+- name: Ensure volume directories exist
+  become: true
+  loop: "{{ openbao_volumes | dict2items }}"
+  loop_control:
+    loop_var: volume
+    label: "{{ volume.key }}"
+  when: not (volume.value.file | default(false))
+  ansible.builtin.file:
+    path: "{{ volume.value.host_path }}"
+    state: directory
+    owner: "{{ openbao_volume_uid }}"
+    group: "{{ openbao_volume_gid }}"
+    mode: "{{ volume.value.permissions }}"
+
+- name: Ensure .config/systemd/user directory exists
+  become: true
+  ansible.builtin.file:
+    path: "{{ openbao_user_home }}/.config/containers/systemd"
+    state: directory
+    owner: "{{ openbao_user }}"
+    group: "{{ openbao_user }}"
+    mode: "0700"
+
+...

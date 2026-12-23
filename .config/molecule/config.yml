@@ -1,0 +1,83 @@
+---
+
+driver:
+  name: vagrant
+
+dependency:
+  name: galaxy
+  options:
+    ignore-certs: false
+    ignore-errors: false
+    role-file: ${MOLECULE_PROJECT_DIRECTORY}/molecule/default/requirements.yml
+    requirements-file: ${MOLECULE_PROJECT_DIRECTORY}/molecule/default/requirements.yml
+
+platforms:
+  - name: alma9
+    box: almalinux/9
+    box_url: https://almalinux-cloud.s3.amazonaws.com/images/9/9.9/vagrant/20261116164118/AlmaLinux-9-Vagrant-libvirt-9.9-20261116.x86_64.box
+    memory: 4096
+    cpus: 4
+    interfaces:
+      - auto_config: true
+        network_name: private_network
+        type: "static"
+        ip: "192.168.56.10"
+    groups:
+      - client
+  - name: debian13
+    box: cloudsoe/debian-13
+    box_url: https://boxes.cloudsoe.com/cloudsoe/debian-13.json
+    memory: 4096
+    cpus: 4
+    interfaces:
+      - auto_config: true
+        network_name: private_network
+        type: "static"
+        ip: "192.168.56.20"
+    groups:
+      - client
+
+provisioner:
+  name: ansible
+  env:
+    ANSIBLE_DIFF_ALWAYS: "false"
+    ANSIBLE_FORCE_COLOR: "true"
+    ANSIBLE_LOAD_CALLBACK_PLUGINS: "1"
+    ANSIBLE_ROLES_PATH: "${MOLECULE_PROJECT_DIRECTORY}/..:${MOLECULE_PROJECT_DIRECTORY}/.ansible/roles:~/.ansible/roles:/usr/share/ansible/roles:/etc/ansible/roles"
+  playbooks:
+    create: ${MOLECULE_PROJECT_DIRECTORY}/molecule/default/create.yml
+    prepare: ${MOLECULE_PROJECT_DIRECTORY}/molecule/default/prepare.yml
+    converge: ${MOLECULE_PROJECT_DIRECTORY}/molecule/default/converge.yml
+    side_effect: ${MOLECULE_PROJECT_DIRECTORY}/molecule/default/side_effect.yml
+    verify: ${MOLECULE_PROJECT_DIRECTORY}/molecule/default/verify.yml
+    cleanup: ${MOLECULE_PROJECT_DIRECTORY}/molecule/default/cleanup.yml
+
+  config_options:
+    defaults:
+      gathering: smart
+      fact_caching_timeout: 3600
+      host_key_checking: false
+      fact_caching: jsonfile
+      fact_caching_connection: ${MOLECULE_EPHEMERAL_DIRECTORY}/fact_cache
+      stdout_callback: ansible.posix.debug
+      callbacks_enabled: ansible.posix.timer, ansible.posix.profile_tasks
+    connection:
+      pipelining: true
+
+verifier:
+  name: ansible
+
+scenario:
+  test_sequence:
+    - dependency
+    - syntax
+    - create
+    - prepare
+    - converge
+    - idempotence
+    - side_effect
+    - verify
+    - cleanup
+    - destroy
+
+...

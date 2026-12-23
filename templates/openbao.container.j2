@@ -1,5 +1,5 @@
 [Unit]
-AssertPathExists={{ openbao_service_dir }}/config/openbao.hcl
+AssertPathExists={{ openbao_volumes.config.host_path }}/openbao.hcl
 Wants=network-online.target
 After=network-online.target
 RequiresMountsFor=/run/user/{{ openbao_uid }}/containers
@@ -8,6 +8,7 @@ RequiresMountsFor=/run/user/{{ openbao_uid }}/containers
 ContainerName={{ openbao_container_name }}
 Exec=server
 Image={{ openbao_image }}
+User={{ openbao_user_id_map.openbao.uid ~ ":" ~ openbao_user_id_map.openbao.gid }}
 Network=pasta
 AddDevice=/dev/fuse
 LogDriver=journald
@@ -18,18 +19,18 @@ AutoUpdate=registry
 
 # Ports
 {% for name, config in openbao_ports.items() %}
-PublishPort={{ config.host_port }}:{{ config.container_port }}
+PublishPort={{ openbao_listening_address }}:{{ config.host_port }}:{{ config.container_port }}
 {% endfor %}
 
 {% if openbao_auto_unseal_enabled %}
 # Secrets
-Secret={{ openbao_auto_unseal_key_name }},target=/run/secrets/{{ openbao_auto_unseal_key_name }},uid=100,gid=1000,mode=0400
+Secret={{ openbao_auto_unseal_key_name }},target=/run/secrets/{{ openbao_auto_unseal_key_name }},uid={{ openbao_user_id_map.openbao.uid }},gid={{ openbao_user_id_map.openbao.gid }},mode=0400
 {% endif %}
 
 # Volumes
 {% for volume_name, volume in openbao_volumes.items() %}
-{% set options = volume.options | default([]) + (['Z'] if ansible_facts.selinux.status | default('disabled') == 'enabled' else []) +%}
-Volume={{ volume.host_path }}:{{ volume.container_path }}{% if options %}:{{ options | join(',') }}{% endif %}
+{% set options = volume.options | default([]) + (['Z'] if ansible_facts.selinux.status | default('disabled') == 'enabled' else []) %}
+Volume={{ volume.host_path }}:{{ volume.container_path }}{% if options %}:{{ options | join(',') }}{% endif +%}
 {% endfor %}
 
 [Service]
